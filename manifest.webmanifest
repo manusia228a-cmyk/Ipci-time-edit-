@@ -1,0 +1,9 @@
+{
+  "name": "Flamboyan Timestamp",
+  "short_name": "Flamboyan",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#111315",
+  "theme_color": "#111315",
+  "description": "Stempel tanggal, waktu, dan alamat pada foto."
+}

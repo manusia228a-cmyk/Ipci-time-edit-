@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111315">
+<meta name="description" content="Flamboyan Timestamp - stempel tanggal, waktu, dan lokasi pada foto.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Flamboyan Timestamp</title>
+<style>
+:root{color-scheme:dark;--bg:#111315;--panel:#202427;--muted:#aeb7bd;--cyan:#62d9e8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:760px;margin:auto;min-height:100svh;padding:20px 16px 28px;display:flex;flex-direction:column;gap:16px}
+header h1{font-size:21px;letter-spacing:.08em;margin:0 0 5px}header p{color:var(--muted);margin:0;font-size:14px}
+.preview{min-height:280px;flex:1;display:grid;place-items:center;background:var(--panel);border-radius:16px;overflow:hidden;padding:10px}
+canvas{display:block;max-width:100%;max-height:58svh;width:auto;height:auto;object-fit:contain}
+.placeholder{color:#c5cbd0;text-align:center;padding:24px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button,.filebtn{border:1px solid #58636a;background:#242b30;color:#fff;border-radius:12px;padding:13px 12px;font:600 14px system-ui;min-height:46px;text-align:center;cursor:pointer}
+button.primary{background:#087f91;border-color:#087f91;grid-column:1/-1}
+button:disabled{opacity:.45;cursor:not-allowed}
+.filebtn input{display:none}.fieldrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label.field{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:13px}
+input[type=date],input[type=time]{width:100%;padding:11px;border:1px solid #58636a;border-radius:10px;background:#202427;color:white;font:16px system-ui}
+.small{font-size:12px;color:var(--muted);line-height:1.5;margin:0}
+.status{min-height:20px;color:var(--cyan);font-size:13px;text-align:center}
+@media(min-width:600px){main{padding-top:28px}.preview{min-height:360px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>FLAMBOYAN TIMESTAMP</h1><p>Stempel tanggal, waktu, dan alamat pada foto</p></header>
+<section class="preview" aria-label="Pratinjau foto">
+  <div class="placeholder" id="placeholder">Pilih foto dari galeri untuk memulai.</div>
+  <canvas id="canvas" hidden></canvas>
+</section>
+<div class="controls">
+  <label class="filebtn">Pilih dari Galeri<input id="photo" type="file" accept="image/*"></label>
+  <button id="reset" type="button">Reset ke Waktu Sekarang</button>
+</div>
+<div class="fieldrow">
+  <label class="field">Edit tanggal<input id="date" type="date"></label>
+  <label class="field">Edit jam<input id="time" type="time"></label>
+</div>
+<button class="primary" id="save" type="button" disabled>Simpan ke Galeri</button>
+<div class="status" id="status" role="status"></div>
+<p class="small">Catatan: tanggal dan jam mengikuti waktu perangkat dan dapat diedit. Stempel ini bukan verifikasi waktu pengambilan foto.</p>
+</main>
+<script>
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+const photo=document.getElementById('photo'),dateInput=document.getElementById('date'),timeInput=document.getElementById('time');
+const placeholder=document.getElementById('placeholder'),saveBtn=document.getElementById('save'),statusEl=document.getElementById('status');
+let image=null, objectUrl=null;
+const pad=n=>String(n).padStart(2,'0');
+function nowLocal(){const d=new Date();return {date:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,time:`${pad(d.getHours())}:${pad(d.getMinutes())}`}}
+function resetNow(){const n=nowLocal();dateInput.value=n.date;timeInput.value=n.time;render()}
+function dateLine(){
+ if(!dateInput.value||!timeInput.value)return '';
+ const [y,m,d]=dateInput.value.split('-').map(Number);
+ const dt=new Date(y,m-1,d);
+ const day=new Intl.DateTimeFormat('id-ID',{weekday:'long'}).format(dt);
+ const month=new Intl.DateTimeFormat('id-ID',{month:'long'}).format(dt);
+ return `${day}, ${d} ${month} ${y} ${timeInput.value} WIB`;
+}
+function render(){
+ if(!image)return;
+ canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+ ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);
+ const w=canvas.width,h=canvas.height;
+ const size=Math.max(24,Math.min(96,w*.042));
+ const spacing=size*1.05;
+ const lines=[dateLine(),'Jalan Flamboyan III','Ciseureuh','Kecamatan Purwakarta','Kabupaten Purwakarta','Jawa Barat'];
+ ctx.save();ctx.textAlign='right';ctx.textBaseline='alphabetic';
+ ctx.font=`400 ${size}px Arial, sans-serif`;
+ const x=w-w*.01, bottom=h-h*.01;
+ let y=bottom-(lines.length-1)*spacing;
+ ctx.lineJoin='round';ctx.lineWidth=Math.max(1.2,size*.045);ctx.strokeStyle='rgba(0,0,0,.59)';
+ ctx.fillStyle='#fff';ctx.shadowColor='rgba(0,0,0,.75)';ctx.shadowBlur=size*.04;ctx.shadowOffsetX=1;ctx.shadowOffsetY=2;
+ for(const line of lines){ctx.strokeText(line,x,y);ctx.fillText(line,x,y);y+=spacing}
+ ctx.restore();saveBtn.disabled=false;
+}
+photo.addEventListener('change',()=>{
+ const file=photo.files&&photo.files[0];if(!file)return;
+ if(objectUrl)URL.revokeObjectURL(objectUrl);
+ objectUrl=URL.createObjectURL(file);const img=new Image();
+ img.onload=()=>{image=img;canvas.hidden=false;placeholder.hidden=true;render();statusEl.textContent='Foto siap diberi timestamp.'};
+ img.onerror=()=>{statusEl.textContent='Foto tidak dapat dibuka.'};
+ img.src=objectUrl;
+});
+dateInput.addEventListener('change',render);timeInput.addEventListener('change',render);
+document.getElementById('reset').addEventListener('click',()=>{resetNow();statusEl.textContent='Waktu diatur ulang mengikuti perangkat.'});
+saveBtn.addEventListener('click',()=>{
+ if(!image)return;
+ canvas.toBlob(blob=>{
+  if(!blob){statusEl.textContent='Gagal membuat foto.';return}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=`Flamboyan_${Date.now()}.jpg`;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  statusEl.textContent='Foto dibuat. Jika diminta, pilih Simpan/Download.';
+ },'image/jpeg',.95);
+});
+resetNow();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body></html>
